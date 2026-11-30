@@ -1,0 +1,5 @@
+n_qubits = 10
+x_min = -64.0
+x_max = 64.0
+sigma_x = 2.0
+steps = 1700

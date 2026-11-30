@@ -47,8 +47,11 @@ class SimulationCliTests(unittest.TestCase):
             "n_qubits = 6\nx0 = -4.0\nsigma_x = 0.8\np0 = 1.2\ndt = 0.2\nsteps = 4\n",
             encoding="utf-8",
         )
-        with redirect_stdout(io.StringIO()):
+        with redirect_stdout(io.StringIO()) as stdout:
             self.run.main()
+        diagnostics, _ = json.JSONDecoder().raw_decode(stdout.getvalue())
+        self.assertEqual(diagnostics["scattering"]["status"], "unavailable")
+        self.assertIn("reason", diagnostics["scattering"])
         p = load_parameters(self.config)
         output = self.root / "results"
         with np.load(output / "simulation.npz", allow_pickle=False) as data:

@@ -1,12 +1,12 @@
 import argparse
-from dataclasses import asdict
 import json
 from pathlib import Path
 import numpy as np
 from tunneling.model import load_parameters, make_grid, initial_amplitudes
-from tunneling.analysis import region_probabilities
+from tunneling.analysis import region_probabilities, scattering_coefficients
 from tunneling.plots import animate_packet, plot_packet, plot_register
 from tunneling.reference import simulate
+from tunneling.history import save_history
 
 ROOT = Path(__file__).resolve().parent
 
@@ -38,16 +38,10 @@ def main():
         print(f"Figure: {output / 'initial_packet.png'}")
     else:
         states = simulate(p)
-        np.savez(
-            output / "simulation.npz",
-            x=make_grid(p),
-            times=np.arange(p.steps + 1) * p.dt,
-            states=states,
-            dx=p.dx,
-            parameters=json.dumps(asdict(p)),
-        )
+        save_history(output / "simulation.npz", states, p)
         animate_packet(states, p, output / "simulation.gif")
-        print(json.dumps(region_probabilities(states[-1], p), indent=2))
+        diagnostics = region_probabilities(states[-1], p)
+        print(json.dumps({**diagnostics, "scattering": scattering_coefficients(states, p)}, indent=2))
         print(f"Data: {output / 'simulation.npz'}")
         print(f"Animation: {output / 'simulation.gif'}")
 
