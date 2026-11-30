@@ -35,8 +35,8 @@ def spectral_state_error(states, p):
     return maximum
 
 
-def summarize(work, p, seconds):
-    comparison = compare_histories(work / "python.npz", work / "qsharp.npz", 30.0,
+def summarize(work, p, seconds, measurement_time=30.0):
+    comparison = compare_histories(work / "python.npz", work / "qsharp.npz", measurement_time,
                                    figure=work / "comparison.png")
     with np.load(work / "qsharp.npz", allow_pickle=False) as data:
         comparison["max_qsharp_fft_state_error"] = spectral_state_error(data["states"], p)
@@ -48,14 +48,23 @@ def summarize(work, p, seconds):
     return comparison
 
 
-def benchmark(qsharp_project, output):
-    p = load_parameters(ROOT / "config/scattering.toml")
+def benchmark(qsharp_project, output, config=ROOT / "config/scattering.toml", measurement_time=30.0):
+    p = load_parameters(config)
+    if not 0 <= measurement_time <= p.steps * p.dt or not np.isclose(
+            round(measurement_time / p.dt) * p.dt, measurement_time, atol=1e-12, rtol=0):
+        raise ValueError("Measurement time must be on a saved step")
+    if p.second_barrier_center is not None:
+        output = output / "double_barrier"
     spec = spec_from_file_location("tunneling.qsharp_candidate", qsharp_project / "tunneling/quantum.py")
     bridge = module_from_spec(spec)
     spec.loader.exec_module(bridge)
 
     def quantum(params):
-        return bridge.simulate(params, range(params.steps + 1), qsharp_project)
+        steps = range(params.steps + 1)
+        if params.second_barrier_center is None:
+            return bridge.simulate(params, steps, qsharp_project)
+        return bridge.simulate(replace(params, second_barrier_center=None), steps, qsharp_project,
+                               second_barrier_center=params.second_barrier_center)
 
     solvers = {"python": simulate_python, "qsharp": quantum}
     for solve in solvers.values():
@@ -75,17 +84,19 @@ def benchmark(qsharp_project, output):
                 if repeat == 0:
                     save_history(work / f"{name}.npz", states, p)
                 del states
-        comparison = summarize(work, p, seconds)
+        comparison = summarize(work, p, seconds, measurement_time)
         for path in work.iterdir():
             path.replace(output / path.name)
     return comparison
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Compare both solvers for config/scattering.toml at t=30")
+    parser = argparse.ArgumentParser(description="Compare the Python and QDK solvers")
     parser.add_argument("qsharp_project", type=Path, help="Checkout of the qsharp branch")
+    parser.add_argument("--config", type=Path, default=ROOT / "config/scattering.toml")
+    parser.add_argument("--time", type=float, default=30.0)
     args = parser.parse_args()
-    result = benchmark(args.qsharp_project.resolve(), ROOT / "results/comparison")
+    result = benchmark(args.qsharp_project.resolve(), ROOT / "results/comparison", args.config, args.time)
     print(json.dumps(result, indent=2))
 
 

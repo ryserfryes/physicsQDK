@@ -88,6 +88,17 @@ class SimulationCliTests(unittest.TestCase):
         self.assertFalse((self.root / "results" / "simulation.npz").exists())
         self.assertFalse((self.root / "results" / "simulation.gif").exists())
 
+    def test_double_barrier_history_preserves_geometry_and_has_its_own_output(self):
+        self.config.write_text("second_barrier_center = 2.0\nsteps = 2\n", encoding="utf-8")
+        with redirect_stdout(io.StringIO()):
+            self.run.main()
+        output = self.root / "results"
+        self.assertFalse((output / "simulation.npz").exists())
+        with np.load(output / "double_barrier" / "simulation.npz", allow_pickle=False) as data:
+            p = Parameters(**json.loads(data["parameters"].item()))
+            self.assertEqual(p.barrier_intervals, ((-0.5, 0.5), (1.5, 2.5)))
+        self.assertTrue((output / "double_barrier" / "simulation.gif").is_file())
+
     def test_animation_closes_figure_when_gif_write_fails(self):
         import matplotlib.pyplot as plt
         from tunneling.plots import animate_packet

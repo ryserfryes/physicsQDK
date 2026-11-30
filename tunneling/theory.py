@@ -10,6 +10,8 @@ def plane_transmission(energy, p: Parameters):
     height = p.barrier_height
     if height == 0:
         return np.ones_like(energy)
+    if p.second_barrier_center is not None:
+        raise ValueError("This transmission formula is for a single rectangular barrier")
     argument = p.barrier_width * np.sqrt(2 * p.mass * abs(energy - height)) / p.hbar
     factor = np.array(np.sinc(argument / np.pi))
     below = energy < height

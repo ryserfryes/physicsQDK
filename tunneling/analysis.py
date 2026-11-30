@@ -16,7 +16,7 @@ def region_probabilities(alpha: np.ndarray, p: Parameters) -> dict[str, float]:
     if alpha.shape != (p.size,) or not np.all(np.isfinite(alpha)):
         raise ValueError("Expected a finite amplitude vector matching the grid")
     probability = np.abs(alpha) ** 2
-    first, stop = make_grid(p).searchsorted([p.barrier_left, p.barrier_right])
+    first, stop = make_grid(p).searchsorted(p.scattering_bounds)
     left, inside, right = _region_sums(probability, first, stop)
     return {
         "left": float(left),
@@ -39,7 +39,8 @@ def scattering_coefficients(states: np.ndarray, p: Parameters, *, at_step: int |
                                 or isinstance(at_step, bool) or not 0 <= at_step <= p.steps):
         raise ValueError("Measurement step is outside the simulation")
     x = make_grid(p)
-    first, stop = x.searchsorted([p.barrier_left, p.barrier_right])
+    left_edge, right_edge = p.scattering_bounds
+    first, stop = x.searchsorted([left_edge, right_edge])
     probability = np.abs(states) ** 2
     left, inside, right = _region_sums(probability, first, stop)
     if not np.allclose(left + inside + right, 1, atol=1e-8, rtol=0):
@@ -61,7 +62,7 @@ def scattering_coefficients(states: np.ndarray, p: Parameters, *, at_step: int |
     times = np.arange(len(states)) * p.dt
     crossing_time = p.sigma_x / p.p0 * p.mass
     window_steps = max(2, int(times.searchsorted(crossing_time)))
-    left_mask, right_mask = x < p.barrier_left, x >= p.barrier_right
+    left_mask, right_mask = x < left_edge, x >= right_edge
     begin = 0 if at_step is None else max(0, at_step - window_steps)
     clear_since = begin
     for end in range(begin, limit if at_step is None else min(limit, at_step + 1)):

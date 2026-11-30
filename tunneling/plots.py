@@ -12,7 +12,8 @@ def plot_solver_comparison(p, measurement_time, reference, candidate, times, dis
     fig, (density, difference) = plt.subplots(1, 2, figsize=(10, 3.6), layout="constrained")
     try:
         x = make_grid(p)
-        density.axvspan(p.barrier_left, p.barrier_right, color="0.85", label="Барьер")
+        for i, (left, right) in enumerate(p.barrier_intervals):
+            density.axvspan(left, right, color="0.85", label="Барьер" if i == 0 else None)
         density.plot(x, np.abs(reference) ** 2 / p.dx, color="#205c89", lw=2, label="Python")
         density.plot(x, np.abs(candidate) ** 2 / p.dx, "--", color="#be5d24", label="Q#")
         density.set(xlabel="Координата x", ylabel="Плотность вероятности",

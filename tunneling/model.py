@@ -22,6 +22,7 @@ class Parameters:
     dt: float = 0.02
     steps: int = 600
     shots: int = 2000
+    second_barrier_center: float | None = None
 
     def __post_init__(self):
         for key in ("n_qubits", "steps", "shots"):
@@ -30,6 +31,8 @@ class Parameters:
         if not 1 <= self.n_qubits <= 12:
             raise ValueError("This starter supports 1..12 coordinate qubits")
         for key, value in vars(self).items():
+            if key == "second_barrier_center" and value is None:
+                continue
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not np.isfinite(value):
                 raise ValueError(f"{key} must be a finite number")
         if self.x_min >= self.x_max or not self.x_min < self.x0 < self.x_max:
@@ -40,6 +43,10 @@ class Parameters:
             raise ValueError("Require nonnegative barrier height and positive steps/shots")
         if not self.x_min < self.barrier_left < self.barrier_right < self.x_max:
             raise ValueError("The barrier must fit inside the spatial domain")
+        if self.second_barrier_center is not None:
+            left, right = self.barrier_intervals[1]
+            if not self.barrier_right < left < right < self.x_max:
+                raise ValueError("Second barrier must fit to the right of the first, with a gap")
 
     @property
     def size(self):
@@ -56,6 +63,18 @@ class Parameters:
     @property
     def barrier_right(self):
         return self.barrier_center + self.barrier_width / 2
+
+    @property
+    def barrier_intervals(self):
+        first = (self.barrier_left, self.barrier_right)
+        if self.second_barrier_center is None:
+            return (first,)
+        half = self.barrier_width / 2
+        return first, (self.second_barrier_center - half, self.second_barrier_center + half)
+
+    @property
+    def scattering_bounds(self):
+        return self.barrier_left, self.barrier_intervals[-1][1]
 
 
 def load_parameters(path: Path) -> Parameters:
@@ -83,4 +102,16 @@ def initial_amplitudes(p: Parameters) -> np.ndarray:
 
 def potential(p: Parameters) -> np.ndarray:
     x = make_grid(p)
-    return p.barrier_height * ((x >= p.barrier_left) & (x < p.barrier_right))
+    values = np.zeros_like(x)
+    if p.barrier_height == 0:
+        return values
+    previous_stop = None
+    for interval in p.barrier_intervals:
+        start, stop = x.searchsorted(interval)
+        if p.second_barrier_center is not None and start == stop:
+            raise ValueError("Barrier falls between grid points; increase n_qubits")
+        if start == previous_stop:
+            raise ValueError("Barrier gap falls between grid points; increase n_qubits")
+        values[start:stop] = p.barrier_height
+        previous_stop = stop
+    return values

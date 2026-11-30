@@ -20,7 +20,9 @@ def main():
     args = parser.parse_args()
     p = load_parameters(args.config)
     output = ROOT / "results"
-    output.mkdir(exist_ok=True)
+    if p.second_barrier_center is not None and args.mode in ("packet", "simulate"):
+        output = output / "double_barrier"
+    output.mkdir(parents=True, exist_ok=True)
 
     if args.mode == "register":
         from tunneling.quantum import sample_register
