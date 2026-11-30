@@ -22,7 +22,7 @@ def _read_history(path):
     return p, states
 
 
-def compare_histories(reference_path, candidate_path, measurement_time):
+def compare_histories(reference_path, candidate_path, measurement_time, *, figure=None):
     ref, reference = _read_history(reference_path)
     cand, candidate = _read_history(candidate_path)
     for field in fields(ref):
@@ -49,6 +49,10 @@ def compare_histories(reference_path, candidate_path, measurement_time):
     overlap = np.einsum("ij,ij->i", a.conj(), b)
     infidelity = np.clip(1 - abs(overlap) ** 2, 0, 1)
     index = round(measurement_time / common_dt)
+    if figure is not None:
+        from .plots import plot_solver_comparison
+        plot_solver_comparison(ref, measurement_time, a[index], b[index],
+                               np.arange(len(a)) * common_dt, tv, figure)
     result = {"snapshots": len(a), "max_probability_distance": float(tv.max()),
               "time_of_max_distance": float(tv.argmax() * common_dt),
               "max_infidelity": float(infidelity.max()), "initial_fidelity": float(1 - infidelity[0]),

@@ -8,6 +8,26 @@ import numpy as np
 from .model import Parameters, make_grid, potential
 
 
+def plot_solver_comparison(p, measurement_time, reference, candidate, times, distances, destination):
+    fig, (density, difference) = plt.subplots(1, 2, figsize=(10, 3.6), layout="constrained")
+    try:
+        x = make_grid(p)
+        density.axvspan(p.barrier_left, p.barrier_right, color="0.85", label="Барьер")
+        density.plot(x, np.abs(reference) ** 2 / p.dx, color="#205c89", lw=2, label="Python")
+        density.plot(x, np.abs(candidate) ** 2 / p.dx, "--", color="#be5d24", label="Q#")
+        density.set(xlabel="Координата x", ylabel="Плотность вероятности",
+                    title=f"Распределение при t = {measurement_time:g}")
+        density.legend()
+        difference.plot(times, distances, color="#205c89")
+        difference.axvline(measurement_time, color="0.5", ls=":", label=f"t = {measurement_time:g}")
+        difference.set(xlabel="Время t", ylabel="Расстояние TV",
+                       title="Расхождение распределений", ylim=(0, None))
+        difference.legend()
+        fig.savefig(destination, dpi=180)
+    finally:
+        plt.close(fig)
+
+
 def plot_packet(alpha: np.ndarray, p: Parameters, destination: Path):
     fig, ax = plt.subplots(figsize=(9, 4.5), layout="constrained")
     ax.plot(make_grid(p), np.abs(alpha) ** 2 / p.dx, label="Initial probability density")
