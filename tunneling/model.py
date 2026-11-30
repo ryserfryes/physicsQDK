@@ -57,6 +57,11 @@ class Parameters:
         return (self.x_max - self.x_min) / self.size
 
     @property
+    def mean_kinetic_energy(self):
+        sigma_p = self.hbar / (2 * self.sigma_x)
+        return (self.p0 ** 2 + sigma_p ** 2) / (2 * self.mass)
+
+    @property
     def barrier_left(self):
         return self.barrier_center - self.barrier_width / 2
 

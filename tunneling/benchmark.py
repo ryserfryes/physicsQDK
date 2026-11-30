@@ -48,13 +48,7 @@ def summarize(work, p, seconds, measurement_time=30.0):
     return comparison
 
 
-def benchmark(qsharp_project, output, config=ROOT / "config/scattering.toml", measurement_time=30.0):
-    p = load_parameters(config)
-    if not 0 <= measurement_time <= p.steps * p.dt or not np.isclose(
-            round(measurement_time / p.dt) * p.dt, measurement_time, atol=1e-12, rtol=0):
-        raise ValueError("Measurement time must be on a saved step")
-    if p.second_barrier_center is not None:
-        output = output / "double_barrier"
+def load_qsharp_solver(qsharp_project):
     spec = spec_from_file_location("tunneling.qsharp_candidate", qsharp_project / "tunneling/quantum.py")
     bridge = module_from_spec(spec)
     spec.loader.exec_module(bridge)
@@ -66,7 +60,17 @@ def benchmark(qsharp_project, output, config=ROOT / "config/scattering.toml", me
         return bridge.simulate(replace(params, second_barrier_center=None), steps, qsharp_project,
                                second_barrier_center=params.second_barrier_center)
 
-    solvers = {"python": simulate_python, "qsharp": quantum}
+    return quantum
+
+
+def benchmark(qsharp_project, output, config=ROOT / "config/scattering.toml", measurement_time=30.0):
+    p = load_parameters(config)
+    if not 0 <= measurement_time <= p.steps * p.dt or not np.isclose(
+            round(measurement_time / p.dt) * p.dt, measurement_time, atol=1e-12, rtol=0):
+        raise ValueError("Measurement time must be on a saved step")
+    if p.second_barrier_center is not None:
+        output = output / "double_barrier"
+    solvers = {"python": simulate_python, "qsharp": load_qsharp_solver(qsharp_project)}
     for solve in solvers.values():
         solve(replace(p, steps=1))
     seconds = {name: [] for name in solvers}

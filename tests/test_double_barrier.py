@@ -7,6 +7,7 @@ import numpy as np
 from tunneling.analysis import region_probabilities, scattering_coefficients
 from tunneling.model import Parameters, initial_amplitudes, load_parameters, make_grid, potential
 from tunneling.reference import simulate
+from tunneling.resonance import measure
 from tunneling.theory import packet_transmission
 
 
@@ -59,3 +60,19 @@ class DoubleBarrierTests(unittest.TestCase):
         self.assertAlmostEqual(result["R"], probability[x < -0.5].sum())
         self.assertLess(result["inside"], 1e-3)
         np.testing.assert_allclose(np.sum(abs(states) ** 2, axis=1), 1, rtol=0, atol=1e-10)
+
+    def test_energy_scan_resolves_a_peak_after_separation(self):
+        base = load_parameters(Path(__file__).resolve().parents[1] / "config/double_barrier.toml")
+        transmissions = []
+        for p0 in (1.20, 1.39, 1.65):
+            p = replace(base, p0=p0, steps=680)
+            row = measure(simulate, p)
+            self.assertEqual(row["status"], "estimated")
+            self.assertEqual(row["t_end"], 34.0)
+            self.assertAlmostEqual(row["T"] + row["R"] + row["inside"], 1)
+            momenta = 2 * np.pi * p.hbar * np.fft.fftfreq(p.size, p.dx)
+            weights = abs(np.fft.fft(initial_amplitudes(p), norm="ortho")) ** 2
+            self.assertAlmostEqual(row["mean_energy"], weights @ momenta ** 2 / (2 * p.mass))
+            transmissions.append(row["T"])
+        left, peak, right = transmissions
+        self.assertGreater(peak - max(left, right), 0.02)

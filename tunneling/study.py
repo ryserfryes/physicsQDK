@@ -58,7 +58,7 @@ def measure(p, fixed_time, reference_path=None):
         measurements["fixed"] = scattering_coefficients(states, p, at_step=step)
     theory = packet_transmission(p)
     common = {**asdict(p), "N": p.size, "dx": p.dx,
-              "mean_energy": (p.p0 ** 2 + (p.hbar / (2 * p.sigma_x)) ** 2) / (2 * p.mass),
+              "mean_energy": p.mean_kinetic_energy,
               "T_theory": theory, "R_theory": 1 - theory,
               "seconds_1": elapsed[0], "seconds_2": elapsed[1], "seconds_3": elapsed[2],
               "seconds_median": median(elapsed)}
